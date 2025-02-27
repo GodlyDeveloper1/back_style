@@ -1,0 +1,1 @@
+{"status":true,"message":"Account number resolved","data":{"account_number":"0727251890","account_name":"ASHAFA TOBILOBA EYITAYO","bank_id":9}}
