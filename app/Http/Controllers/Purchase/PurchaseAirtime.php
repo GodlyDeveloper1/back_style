@@ -52,6 +52,45 @@ class PurchaseAirtime extends Controller
             }
         }
     }
+    elseif($request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')){
+        $godly_validator = Validator::make($request->all(), [
+            'network' => 'required',
+            'phone' => 'required|numeric|digits:11',
+            'plan_type' => 'required',
+            'amount' => 'required|numeric|integer|not_in:0|gt:0'
+        ], [
+            'network.required' => 'Network Id Required',
+            'phone.required' => 'Phone Number Required',
+            'phone.digits' => 'Phone Number Digits Must Be 11',
+        ]);
+        $id = $request->token;
+        $pin = $request->pin;
+        $system = "APP";
+        $transid = $this->purchase_ref('AIRTIME_');     
+        if ($this->core()->allow_pin == 1) {
+            $check = DB::table('users')->where(['id' => $this->verifyapptoken($id), 'pin' => $request->pin]);
+            if ($check->count() == 1) {
+                $det = $check->first();
+                $accessToken =  $det->api_key;
+            } else {
+                return response()->json([
+                    'status' => 'fail',
+                    'message' => 'Invalid Transaction Pin'
+                ])->setStatusCode(403);
+            }
+        } else {
+            $check = DB::table('users')->where(['id' => $this->verifyapptoken($id)]);
+            if ($check->count() == 1) {
+                $det = $check->first();
+                $accessToken =  $det->api_key;
+            } else {
+                return response()->json([
+                    'status' => 'fail',
+                    'message' => 'An Error Occured'
+                ])->setStatusCode(403);
+            }
+        }
+    }
     else{
         $godly_validator = Validator::make($request->all(), [
             'network' => 'required',
@@ -97,7 +136,7 @@ class PurchaseAirtime extends Controller
                         }
                         //all
                         $network = $request->network;
-                        $plan_type = $request->plan_type;
+                        $plan_type = strtolower($request->plan_type);
                         $phone = $request->phone;
                         $amount = $request->amount;
                         if(DB::table('network')->where(['network' => $network])->count() === 1){

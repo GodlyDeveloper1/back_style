@@ -30,17 +30,6 @@ class EditBanks extends Controller
                 $setting = DB::table('settings')->first();
                 $banks_array = [];
 
-                $banks_array[] = [
-                    "name" => "PALMPAY1",
-                    "account" => "errr",
-                    'charges' => "23",
-                ];
-                $banks_array[] = [
-                    "name" => "PALMPAY2",
-                    "account" => "errr",
-                    'charges' => "23",
-                ];
-
                 // Check and add bank accounts to the response
                 if (!is_null($auth_user->palmpay)) {
                     $banks_array[] = [

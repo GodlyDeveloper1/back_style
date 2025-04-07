@@ -184,6 +184,15 @@ Route::post('/buy/cable', [PurchaseTv::class, 'PurchaseTvG']);
 //am an app dev
 Route::post('/login/app/boy/set' , [G::class ,'Login']);
 Route::post('/they/app/they/register' , [G::class , 'RegisterG']);
+Route::post('/{id}/get/data/recipet' , [G::class , 'GetData']);
+Route::post('/{id}/get/airtime/recipet' , [G::class , 'GetAirtime']);
+Route::post('/{id}/get/coin/recipet' , [G::class , 'GetCoin']);
+Route::get('/network/{network}/getting/yeah/airtime' , [G::class , 'AirtimePlans']);
+Route::get('/network/{network}/yeah/airtime/settounique/{id}/get/tapboy' , [G::class , 'AirtimeDiscount']);
+Route::get('/get/pa/aapi/{id}/gete/app/one/coin' , [G::class , 'Rate']);
+Route::get('/get/pa/aapi/{id}/selct/users/fecthing/{user}/get/see' , [G::class , 'FindUserApp']);
+Route::get('/get/disco/plan/{id}/get/see/boy/app/dev/i/need/tv/boy' , [G::class , 'GetBillPlan']);
+
 
 //fund naira by G
 Route::post('/pay/to/paystack/see/it/to/move/jsjkjajk/{id}/we/get/secure',[PayController::class,'FundPaystack']);

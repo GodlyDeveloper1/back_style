@@ -55,11 +55,10 @@ class PurchaseData extends Controller
         }
     }
     elseif($request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')){
-        Log::info('This place was crossed');
-        $id = $request->app_token;
+        $id = $request->token;
         $pin = $request->pin;
         $system = "APP";
-        file_put_contents('gosly_look.txt', $pin);        
+        $transid = $this->purchase_ref('DATA_');      
         if ($this->core()->allow_pin == 1) {
             $check = DB::table('users')->where(['id' => $this->verifyapptoken($id), 'pin' => $request->pin]);
             if ($check->count() == 1) {
@@ -408,7 +407,7 @@ class PurchaseData extends Controller
                                                                                                         'system' => $system,
                                                                                                         'plan_type' => $plan_d->plan_type,
                                                                                                         'wallet_vending' => 'Wallet',
-                                                                                                        'response' => $api_response,
+                                                                                                        
                                                                                                         'transid' => $transid
                                                                                                     ]);
                                                                                 }
@@ -470,7 +469,7 @@ class PurchaseData extends Controller
                                                     else{
                                                         return response()->json([
                                                             'status' => 'fail',
-                                                            'message' => 'Insufficient Balance,Fund Your Account With Any Of Our Payment Methods.'
+                                                            'message' => 'Insufficient Balance,Fund Your Account With Any Of Our Payment Methods'
                                                         ])->setStatusCode(403);
                                                     }
                                                     }

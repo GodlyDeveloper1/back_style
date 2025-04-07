@@ -65,7 +65,8 @@ class G extends Controller
                                 'status' => 'success',
                                 'message' => 'Login successfully',
                                 'user' => $user_details,
-                                'token' => $this->generateapptoken($user->id)
+                                'token' => $this->generateapptoken($user->id),
+                                'setting' => DB::table('settings')->first()
                             ]);
                         } else if ($user->status == 2) {
                             return response()->json([
@@ -197,4 +198,360 @@ class G extends Controller
             ])->setStatusCode(403);
         }
     }
+
+
+    public function GetData(Request $request){
+        $explode_url = explode(',', env('GODLY_UDA_KEY'));
+        if ($request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')) {
+            $godly_check = DB::table('users')->where(['status' => 1 , 'id' => $this->verifyapptoken($request->id)])->count();
+            if (!empty($request->id)) {
+                if($godly_check === 1){
+                    $user = DB::table('users')->where(['status' => 1 , 'id' => $this->verifyapptoken($request->id)])->first();
+                    return response()->json([
+                        'status' => 200,
+                         'set' => DB::table('data')->where(['transid' => $request->check_gold])->first()
+                    ])->setStatusCode(200);
+
+                }
+                else{
+                    return response()->json([
+                        'status' => 403,
+                        'message' => 'Reload Your Broswer'
+                    ])->setStatusCode(403);
+                }
+            }
+            else{
+                return response()->json([
+                    'status' => 403,
+                    'message' => 'reload The Browser'
+                ])->setStatusCode(403);
+                        }
+
+        }
+        else{
+            return response()->json([
+                'status' => 403,
+                'message' => 'Invalid Request'
+            ])->setStatusCode(403);
+        }
+    }
+
+    public function GetAirtime(Request $request){
+        $explode_url = explode(',', env('GODLY_UDA_KEY'));
+        if ($request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')) {
+            $godly_check = DB::table('users')->where(['status' => 1 , 'id' => $this->verifyapptoken($request->id)])->count();
+            if (!empty($request->id)) {
+                if($godly_check === 1){
+                    $user = DB::table('users')->where(['status' => 1 , 'id' => $this->verifyapptoken($request->id)])->first();
+                    return response()->json([
+                        'status' => 200,
+                         'set' => DB::table('airtime')->where(['transid' => $request->check_gold])->first()
+                    ])->setStatusCode(200);
+
+                }
+                else{
+                    return response()->json([
+                        'status' => 403,
+                        'message' => 'Reload Your Broswer'
+                    ])->setStatusCode(403);
+                }
+            }
+            else{
+                return response()->json([
+                    'status' => 403,
+                    'message' => 'reload The Browser'
+                ])->setStatusCode(403);
+                        }
+
+        }
+        else{
+            return response()->json([
+                'status' => 403,
+                'message' => 'Invalid Request'
+            ])->setStatusCode(403);
+        }
+    }
+
+
+
+
+
+    public function GetCoin(Request $request){
+        $explode_url = explode(',', env('GODLY_UDA_KEY'));
+        if ($request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')) {
+            $godly_check = DB::table('users')->where(['status' => 1 , 'id' => $this->verifyapptoken($request->id)])->count();
+            if (!empty($request->id)) {
+                if($godly_check === 1){
+                    $user = DB::table('users')->where(['status' => 1 , 'id' => $this->verifyapptoken($request->id)])->first();
+                    return response()->json([
+                        'status' => 200,
+                         'set' => DB::table('transfer')->where(['transid' => $request->check_gold])->first()
+                    ])->setStatusCode(200);
+
+                }
+                else{
+                    return response()->json([
+                        'status' => 403,
+                        'message' => 'Reload Your Broswer'
+                    ])->setStatusCode(403);
+                }
+            }
+            else{
+                return response()->json([
+                    'status' => 403,
+                    'message' => 'reload The Browser'
+                ])->setStatusCode(403);
+                        }
+
+        }
+        else{
+            return response()->json([
+                'status' => 403,
+                'message' => 'Invalid Request'
+            ])->setStatusCode(403);
+        }
+    }
+
+
+
+
+public function AirtimePlans(Request $request){
+    if ($request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')) {
+            if(!empty($request->network)){
+             $now_get = DB::table('network')->where(['network' => $request->network])->first();
+             if($now_get){
+                 $godly_details = [
+                  'vtu' => $now_get->network_vtu,
+                  'sns' => $now_get->network_sns,
+                 ];
+                 return response()->json([
+                    'status' => 'success',
+                    'type' => $godly_details
+                 ])->setStatusCode(200);
+             }
+             else{
+                return response()->json([
+                    'status' => 403,
+                    'message' => 'Failed To Fetch Network'
+                ])->setStatusCode(403);
+             }
+            }
+            else{
+                return response()->json([
+                    'status' => 403,
+                    'message' => 'Failed To Fetch Data Plan'
+                ])->setStatusCode(403);
+            }
+    }
+    else{
+        return response()->json([
+            'status' => 403,
+            'message' => 'Invalid Request'
+        ])->setStatusCode(403);
+    }
+ }
+
+
+
+
+
+ public function AirtimeDiscount(Request $request){
+     if ($request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')) {
+        if(!empty($request->id)){
+                $godly_check = DB::table('users')->where(['status' => 1 , 'id' => $this->verifyapptoken($request->id)])->count();
+                if($godly_check === 1){
+                     if(!empty($request->network)){
+                        $network = $request->network;
+                        $godly =  DB::table('users')->where(['status' => 1 , 'id' => $this->verifyapptoken($request->id)])->first();
+                        if ($godly->type == 'PRO') {
+                            $user_type = strtolower($godly->type);
+                        } else if ($godly->type == 'AGENT') {
+                            $user_type = strtolower($godly->type);
+                        } else if ($godly->type == 'AWUF') {
+                            $user_type = strtolower($godly->type);
+                        } else if ($godly->type == 'API') {
+                            $user_type = strtolower($godly->type);
+                        } else {
+                            $user_type = 'special';
+                        }
+                        if ($network === '9MOBILE') {
+                            $real_network = 'mobile9';
+                        } else {
+                            $real_network = $request->network;
+                        }
+                        $check_for_vtu = strtolower($real_network) . "_vtu_" . $user_type;
+                        $check_for_sns = strtolower($real_network) . "_sns_" . $user_type;
+                        $airtime_discount = DB::table('airtime_discount')->first();
+                        return response()->json([
+                            'status' => 'success',
+                            'network' => $network,
+                            'price_vtu' => $airtime_discount->$check_for_vtu,
+                            'price_sns' => $airtime_discount->$check_for_sns
+                        ]);
+                     }
+                     else{
+                        return response()->json([
+                            'status' => 403,
+                            'message' => 'Select Network First.'
+                        ])->setStatusCode(403);
+                     }
+                }
+                else{
+                    return response()->json([
+                        'status' => 403,
+                        'message' => 'Not sure You Can Do this.'
+                    ])->setStatusCode(403);
+                }
+        }
+        else{
+            return response()->json([
+                'status' => 403,
+                'message' => 'Reload YOur Browser'
+            ])->setStatusCode(403);
+        }
+
+    }
+    else{
+        return response()->json([
+            'status' => 403,
+            'message' => 'Invalid Request'
+        ])->setStatusCode(403);
+    }
+ }
+
+
+
+ public function  Rate(Request $request){
+    if ($request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')) {
+        if(!empty($request->id)){
+            $godly_check = DB::table('users')->where(['status' => 1 , 'id' => $this->verifyapptoken($request->id)])->count();
+            if($godly_check === 1){
+                $naira = $request->naira;
+                $set = DB::table('settings')->first();
+                $amount = $set->coin_rate;
+                $charge = $set->coin_charge;
+                return response()->json([
+                    'status' => 'success',
+                    'rate' => $amount,
+                    'Charge' => $charge
+                ])->setStatusCode(200);
+            }
+            else{
+                return response()->json([
+                    'status' => 403,
+                    'message' => 'Try Again Later'
+                ])->setStatusCode(403);
+            }
+
+        }
+        else{
+            return response()->json([
+                'status' => 403,
+                'message' => 'Hey,Sign In To Continue'
+            ])->setStatusCode(403);
+        }
+
+    }
+    else{
+        return response()->json([
+            'status' => 403,
+            'message' => 'Invalid system request'
+        ])->setStatusCode(403);;
+       }
+
+
+  }
+
+
+
+
+  public function FindUserApp(Request $request){
+    if($request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')) {
+        if(!empty($request->id)){
+            // Verify the token and check if the user with the given ID exists and is active
+            $user_id = $this->verifyapptoken($request->id);
+            $godly_check = DB::table('users')->where(['status' => 1 , 'id' => $user_id]);
+
+            // If the user exists, proceed with the search
+            if($godly_check->count() === 1){
+                // Extract search query from the request
+                $search_query = $request->user;
+
+                // Search for users based on email, name, or username containing the search query
+                $users = DB::table('users')
+                ->where('status', 1)
+                ->where(function ($query) use ($search_query) {
+                    $query->where('email', 'LIKE', "%{$search_query}%")
+                          ->orWhere('name', 'LIKE', "%{$search_query}%")
+                          ->orWhere('username', 'LIKE', "%{$search_query}%");
+                })
+                ->select('id', 'name', 'username','email') // Only select necessary fields
+                ->get();
+
+                // Return the found users
+                return response()->json([
+                    'status' => 200,
+                    'message' => 'Users found',
+                    'users' => $users
+                ]);
+            } else {
+                // If the user is not found, return an error response
+                return response()->json([
+                    'status' => 403,
+                    'message' => 'Try Again Later'
+                ])->setStatusCode(403);
+            }
+        } else {
+            // If the ID is missing in the request, return an error response
+            return response()->json([
+                'status' => 403,
+                'message' => 'Hey, Refresh Page To Continue'
+            ])->setStatusCode(403);
+        }
+    } else {
+        // If the request origin is not allowed, return an error response
+        return response()->json([
+            'status' => 403,
+            'message' => 'Invalid system request'
+        ])->setStatusCode(403);
+    }
+}
+
+
+public function GetBillPlan(Request $request){
+    if($request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')) {
+        $godly_check = DB::table('users')->where(['status' => 1 , 'id' => $this->verifyapptoken($request->id)])->count();
+        if (!empty($request->id)) {
+            if($godly_check === 1){
+                $user = DB::table('users')->where(['status' => 1 , 'id' => $this->verifyapptoken($request->id)])->first();
+                return response()->json([
+                    'status' => 200,
+                     'set' => DB::table('bill_plan')->get()
+                ])->setStatusCode(200);
+            }
+            else{
+                return response()->json([
+                    'status' => 403,
+                    'message' => 'Reload Your Broswer'
+                ])->setStatusCode(403);
+            }
+        }
+        else{
+            return response()->json([
+                'status' => 403,
+                'message' => 'reload The Browser'
+            ])->setStatusCode(403);
+           }
+
+    }
+    else{
+        return response()->json([
+            'status' => 403,
+            'message' => 'Invalid Request'
+        ])->setStatusCode(403);
+    }
+}
+
+
+
 }

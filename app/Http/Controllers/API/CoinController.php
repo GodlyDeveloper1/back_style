@@ -126,13 +126,22 @@ class CoinController extends Controller
 
 
   }
+
+
+
   public function  ConvertToCoin(Request $request){
     $explode_url = explode(',', env('GODLY_UDA_KEY'));
-    if (in_array($request->headers->get('origin'), $explode_url)) {
+    if (in_array($request->headers->get('origin'), $explode_url) ||  $request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')) {
         if(!empty($request->id)){
-            $godly_check = DB::table('users')->where(['status' => 1 , 'id' => $this->verifytoken($request->id)]);
-            if($godly_check->count() === 1){
-                $user = DB::table('users')->where(['status' => 1 , 'id' => $this->verifytoken($request->id)])->first();
+            $godly_check = DB::table('users')
+            ->where('status', 1)
+            ->where('id', $this->verifytoken($request->id))
+            ->orWhere(function ($query) use ($request) {
+                $query->where('status', 1)
+                      ->where('id', $this->verifyapptoken($request->id));
+            });
+            if($godly_check->count() == 1){
+                $user =  $godly_check->first();
                 $naira = $request->naira;
                 $coin = $request->coin;
                 $set = DB::table('settings')->first();
@@ -148,7 +157,7 @@ class CoinController extends Controller
                             'message' => 'Duplicate Transaction.'
                         ])->setStatusCode(403);
                     }
-                    $old_bal = $user->bal;
+                $old_bal = $user->bal;
                 $real = $user->bal - $cal_bal;
                 $fui = $user->coin_bal;
                 $first =  ($naira / $set->coin_rate) * 1;
@@ -156,7 +165,7 @@ class CoinController extends Controller
                 $get_coin =  $first + $fui;
 
                 DB::beginTransaction();
-                $user = DB::table('users')->where(['status' => 1 , 'id' => $this->verifytoken($request->id)])->lockForUpdate()->first();
+                $user = DB::table('users')->where(['status' => 1 , 'id' => $user->id])->lockForUpdate()->first();
                 DB::table('users')->where('id',$user->id)->update(['bal' => $real]);
                 DB::table('users')->where('id',$user->id)->update(['coin_bal' => $get_coin]);
                 DB::commit();
@@ -226,11 +235,17 @@ class CoinController extends Controller
 
   public function  ConvertToNaira(Request $request){
     $explode_url = explode(',', env('GODLY_UDA_KEY'));
-    if (in_array($request->headers->get('origin'), $explode_url)) {
+    if (in_array($request->headers->get('origin'), $explode_url) || $request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')) {
         if(!empty($request->id)){
-            $godly_check = DB::table('users')->where(['status' => 1 , 'id' => $this->verifytoken($request->id)]);
+            $godly_check = DB::table('users')
+            ->where('status', 1)
+            ->where('id', $this->verifytoken($request->id))
+            ->orWhere(function ($query) use ($request) {
+                $query->where('status', 1)
+                      ->where('id', $this->verifyapptoken($request->id));
+            });
             if($godly_check->count() === 1){
-                $user = DB::table('users')->where(['status' => 1 , 'id' => $this->verifytoken($request->id)])->first();
+                $user = $godly_check->first();
                 $naira = $request->naira;
                 $coin = $request->coin;
                 $set = DB::table('settings')->first();
@@ -256,7 +271,7 @@ class CoinController extends Controller
 
                 $get_coin =  $first + $fui;
                 DB::beginTransaction();
-                $user = DB::table('users')->where(['status' => 1 , 'id' => $this->verifytoken($request->id)])->lockForUpdate()->first();
+                $user = DB::table('users')->where(['status' => 1 , 'id' => $user->id])->lockForUpdate()->first();
                 DB::table('users')->where('id',$user->id)->update(['coin_bal' => $real]);
                 DB::table('users')->where('id',$user->id)->update(['bal' => $get_coin]);
                 DB::commit();
@@ -341,15 +356,16 @@ class CoinController extends Controller
                 // Extract search query from the request
                 $search_query = $request->input('search', '');
 
-                // Search for users based on email, name, or username containing the search query
                 $users = DB::table('users')
-                    ->where('status', 1)
-                    ->where(function ($query) use ($search_query) {
-                        $query->where('email', 'LIKE', "%{$search_query}%")
-                              ->orWhere('name', 'LIKE', "%{$search_query}%")
-                              ->orWhere('username', 'LIKE', "%{$search_query}%");
-                    })
-                    ->get();
+                ->where('status', 1)
+                ->where(function ($query) use ($search_query) {
+                    $query->where('email', 'LIKE', "%{$search_query}%")
+                          ->orWhere('name', 'LIKE', "%{$search_query}%")
+                          ->orWhere('username', 'LIKE', "%{$search_query}%");
+                })
+                ->select('id', 'name', 'username') // Only select necessary fields
+                ->get();
+     
 
                 // Return the found users
                 return response()->json([
@@ -385,166 +401,250 @@ public function TransferCoin(Request $request)
     $allowed_origins = explode(',', env('GODLY_UDA_KEY'));
 
     // Check if the request origin is in the allowed origins list
-    if (!in_array($request->headers->get('origin'), $allowed_origins)) {
-        return response()->json([
-            'status' => 403,
-            'message' => 'Invalid system request'
-        ])->setStatusCode(403);
-    }
+    if (in_array($request->headers->get('origin'), $allowed_origins) || $request->header('Authorization') == 'Bearer ' . env('GODLY_STAR_X_HEADER')) {
+       if (!empty($request->id)) {
+        if(isset($request->pin)){
+            $user = DB::table('users')->where(['id' => $this->verifyapptoken($request->id)])->first();
+            if ($request->pin != $user->pin) {
+               return response()->json([
+                   'status' => 403,
+                   'message' => 'Invalid Transaction Pin'
+               ])->setStatusCode(403);
+            }
+          }
 
-    if (empty($request->id)) {
-        return response()->json([
-            'status' => 403,
-            'message' => 'Hey, Refresh Page To Continue'
-        ])->setStatusCode(403);
-    }
-    DB::beginTransaction();
-    $userId = $this->verifytoken($request->id);
-    $sender = DB::table('users')->where(['status' => 1, 'id' => $userId])->lockForUpdate()->first();
+          $sender = DB::table('users')
+            ->where(function ($query) use ($request) {
+                $query->where('status', 1)
+                    ->where('id', $this->verifytoken($request->id))
+                    ->orWhere(function ($query) use ($request) {
+                        $query->where('status', 1)
+                                ->where('id', $this->verifyapptoken($request->id));
+                    });
+            })
+            ->lockForUpdate() // 🔒 Prevents multiple transactions from modifying the same row
+            ->first();
+            if($sender){
 
+           $receiver_username = $request->receiverUsername;
+    
+           $amount = $request->amount;
+           $set = DB::table('settings')->first();
+   
+                if ($amount > $set->least) {
+                    $receiver = DB::table('users')->where(['status' => 1, 'username' => $receiver_username])->lockForUpdate()->first();
+                         if ($receiver) {
+                                  if ($sender->username === $receiver->username) {
+                                        return response()->json([
+                                            'status' => 403,
+                                            'message' => 'Transfer To Yourself Is Not Allowed.'
+                                        ])->setStatusCode(403);
+                                    }
+                                    else{
+                                              if (is_numeric($sender->coin_bal)) {
+                                                          if(is_numeric($request->amount)){
+                                                                $transid = $this->purchase_ref('TRANSFER_');
+                                                                if(DB::table('transfer')->where(['transid' => $transid])->exists()){
+                                                                    return response()->json([
+                                                                        'status' => 403,
+                                                                        'message' => 'Duplicate Transaction.'
+                                                                    ])->setStatusCode(403);
+                                                                }
+                                                                else{
+                                                                        $set = DB::table('settings')->first();
+                                                                        $fake_charge = $set->coin_charge;
+                                                                        //covert charge to coin
+                                                                        $charge = ($fake_charge / $set->coin_rate) * 1;
+                                                                        $total = $amount + $charge;
+                                                                        if ($sender->coin_bal < $total) {
+                                                                            return response()->json([
+                                                                                'status' => 403,
+                                                                                'message' => 'Insufficient ' . env('COIN_NAME') . ' Balance '
+                                                                            ])->setStatusCode(403);
+                                                                        }
+                                                                        DB::table('transfer')->insert([
+                                                                            'amount' => $amount,
+                                                                            'sender' => $sender->username,
+                                                                            'reciever' => $receiver->username,
+                                                                            'date' => Carbon::now("Africa/Lagos")->toDateTimeString(),
+                                                                            'sender_old_bal' => number_format($sender->coin_bal,2),
+                                                                            'sender_new_bal' => number_format($sender->coin_bal - $total,2),
+                                                                            'reciever_old_bal' => number_format($receiver->coin_bal, 2),
+                                                                            'reciever_new_bal' => number_format($receiver->coin_bal + $amount, 2),
+                                                                            'transid' => $transid,
+                                                                    
+                                                                        ]);
+                                                                    
+                                                                        // Update balances
+                                                                        
+                                                                        DB::table('users')->where('id', $receiver->id)->update(['coin_bal' => $receiver->coin_bal + $amount]);
+                                                                        DB::table('notif')->insert([
+                                                                            'username' => $receiver->username,
+                                                                            'message' => $sender->username . ' just sent you ' . $amount . ' ' . env('COIN_NAME') . '. It has been credited in your ' . env('COIN_NAME') . ' wallet.',
+                                                                            'date' => $this->system_date()
+                                                                        ]);
+                                                                    
+                                                                        DB::table('users')->where('id', $sender->id)->lockForUpdate()->update(['coin_bal' => $sender->coin_bal - $total]);
+                                                                        DB::commit();
+                                                                        DB::table('notif')->insert([
+                                                                            'username' => $sender->username,
+                                                                            'message' => 'You just sent ' . $receiver_username . ' ' . $amount . ' ' . env('COIN_NAME') . '. Your ' . env('COIN_NAME') . ' wallet has been debited successfully.',
+                                                                            'date' => $this->system_date()
+                                                                        ]);
+                                                                    
+                                                                    
+                                                                    
+                                                                    
+                                                                        // Notify sender
+                                                                        $email_data = [
+                                                                            'checkuser' => $receiver->username,
+                                                                            'user1' => $sender->username,
+                                                                            'amount' => $amount,
+                                                                            'email' => $sender->email,
+                                                                            'username' => $sender->username,
+                                                                            'coinName' => env('COIN_NAME'),
+                                                                            'title' => 'Transfer Successful',
+                                                                            'sender_mail' => env('MAIL_FROM_ADDRESS'),
+                                                                            'app_name' => env('APP_NAME'),
+                                                                            'sender_email' => env('MAIL_FROM_ADDRESS')
+                                                                        ];
+                                                                    
+                                                                        try {
+                                                                            MailController::send_mail($email_data, 'emails.success');
+                                                                        } catch (\Exception $e) {
+                                                                            file_put_contents('check.txt', $e);
+                                                                        }
+                                                                    
+                                                                        // Notify receiver
+                                                                        $email_data = [
+                                                                            'checkuser' => $sender->username,
+                                                                            'user1' => $receiver->username,
+                                                                            'amount' => $amount,
+                                                                            'email' => $receiver->email,
+                                                                            'username' => $receiver->username,
+                                                                            'coinName' => env('COIN_NAME'),
+                                                                            'title' => 'Transaction Notification',
+                                                                            'sender_mail' => env('MAIL_FROM_ADDRESS'),
+                                                                            'app_name' => env('APP_NAME'),
+                                                                            'sender_email' => env('MAIL_FROM_ADDRESS')
+                                                                        ];
+                                                                    
+                                                                        try {
+                                                                            MailController::send_mail($email_data, 'emails.transnotif');
+                                                                        } catch (\Exception $e) {
+                                                                            file_put_contents('check.txt', $e);
+                                                                        }
+                                                                    
+                                                                        return response()->json([
+                                                                            'status' => 'success',
+                                                                        'transid' => $transid,
+                                                                            'message' => $amount . ' ' . env('COIN_NAME') . ' is on its way to ' . $receiver_username
+                                                                        ])->setStatusCode(200);
+                                                                }
+                                                           
+                                                          }
+                                                          else{
+                                                            return response()->json([
+                                                                'status' => 403,
+                                                                'message' => 'Amount Is Not Numeric'
+                                                            ])->setStatusCode(403);
+                                                          }
+                                                  
+                                                      
+                                                  
+                                                }
+                                                else{
+                                                    return response()->json([
+                                                        'status' => 403,
+                                                        'message' => 'Invalid ' . env('COIN_NAME') . ' Balance '
+                                                    ])->setStatusCode(403);
+                                                }
 
-    if (!$sender) {
-        return response()->json([
-            'status' => 403,
-            'message' => 'Try Again Later'
-        ])->setStatusCode(403);
-    }
+                                    }
 
-       $receiver_username = $request->receiverUsername;
+                            
+                        }
+                        else{
+                            return response()->json([
+                                'status' => 403,
+                                'message' => $receiver_username . ' is not eligible to receive ' . env('COIN_NAME')
+                            ])->setStatusCode(403);
+                        }
+            
+                }
+                else{
+                    return response()->json([
+                        'status' => 403,
+                        'message' => 'Enter an amount greater than or equal to 0.01'
+                    ])->setStatusCode(403);
+                }
+            }
+            else{
+                return response()->json([
+                                'status' => 403,
+                                'message' => 'Reload Your Broswer'
+              ])->setStatusCode(403);
+            }
 
-        $amount = $request->amount;
-        $set = DB::table('settings')->first();
-
-        if ($amount < $set->least) {
-            return response()->json([
-                'status' => 403,
-                'message' => 'Enter an amount greater than or equal to 0.01'
-            ])->setStatusCode(403);
+           
         }
 
 
 
    
-    $receiver = DB::table('users')->where(['status' => 1, 'username' => $receiver_username])->lockForUpdate()->first();
 
-    if (!$receiver) {
-        return response()->json([
-            'status' => 403,
-            'message' => $receiver_username . ' is not eligible to receive ' . env('COIN_NAME')
-        ])->setStatusCode(403);
-    }
-    if ($sender->username === $receiver->username) {
-        return response()->json([
-            'status' => 403,
-            'message' => 'Transfer To Yourself Is Not Allowed.'
-        ])->setStatusCode(403);
-    }
-
-    $transid = $this->purchase_ref('TRANSFER_');
-    if(DB::table('transfer')->where(['transid' => $transid])->exists()){
-        return response()->json([
-            'status' => 403,
-            'message' => 'Duplicate Transaction.'
-        ])->setStatusCode(403);
-    }
-    $set = DB::table('settings')->first();
-    $fake_charge = $set->coin_charge;
-    //covert charge to coin
-    $charge = ($fake_charge / $set->coin_rate) * 1;
-    $total = $amount + $charge;
-
-    if (!is_numeric($sender->coin_bal)) {
-        return response()->json([
-            'status' => 403,
-            'message' => 'Invalid ' . env('COIN_NAME') . ' Balance '
-        ])->setStatusCode(403);
-    }
+          
 
 
-    if($sender->coin_bal < $total){
-        return response()->json([
-            'status' => 403,
-            'message' => 'Insufficient ' . env('COIN_NAME') . ' Balance '
-        ])->setStatusCode(403);
-    }
-    DB::table('transfer')->insert([
-        'amount' => $amount,
-        'sender' => $sender->username,
-        'reciever' => $receiver->username,
-        'date' => Carbon::now("Africa/Lagos")->toDateTimeString(),
-        'sender_old_bal' => number_format($sender->coin_bal,2),
-        'sender_new_bal' => number_format($sender->coin_bal - $total,2),
-        'reciever_old_bal' => number_format($receiver->coin_bal, 2),
-        'reciever_new_bal' => number_format($receiver->coin_bal + $amount, 2),
-        'transid' => $transid,
 
-    ]);
+      
+           
 
-    // Update balances
     
-    DB::table('users')->where('id', $receiver->id)->update(['coin_bal' => $receiver->coin_bal + $amount]);
-    DB::table('notif')->insert([
-        'username' => $receiver->username,
-        'message' => $sender->username . ' just sent you ' . $amount . ' ' . env('COIN_NAME') . '. It has been credited in your ' . env('COIN_NAME') . ' wallet.',
-        'date' => $this->system_date()
-    ]);
+    
 
-    DB::table('users')->where('id', $sender->id)->update(['coin_bal' => $sender->coin_bal - $total]);
-    DB::commit();
-    DB::table('notif')->insert([
-        'username' => $sender->username,
-        'message' => 'You just sent ' . $receiver_username . ' ' . $amount . ' ' . env('COIN_NAME') . '. Your ' . env('COIN_NAME') . ' wallet has been debited successfully.',
-        'date' => $this->system_date()
-    ]);
+    
+    
+    
+       
+
+    
+    //     $transid = $this->purchase_ref('TRANSFER_');
+    //     if(DB::table('transfer')->where(['transid' => $transid])->exists()){
+    //         return response()->json([
+    //             'status' => 403,
+    //             'message' => 'Duplicate Transaction.'
+    //         ])->setStatusCode(403);
+    //     }
+       
+    
+ 
+    //     if(!is_numeric($request->amount)){
+    //         return response()->json([
+    //             'status' => 403,
+    //             'message' => 'Amount Is Not Numeric'
+    //         ])->setStatusCode(403);
+    //     }
+    
 
 
 
+  
+     else{
+        return response()->json([
+            'status' => 403,
+            'message' => 'Hey, Refresh Page To Continue'
+        ])->setStatusCode(403);
+     }
+     
 
-    // Notify sender
-    $email_data = [
-        'checkuser' => $receiver->username,
-        'user1' => $sender->username,
-        'amount' => $amount,
-        'email' => $sender->email,
-        'username' => $sender->username,
-        'coinName' => env('COIN_NAME'),
-        'title' => 'Transfer Successful',
-        'sender_mail' => env('MAIL_FROM_ADDRESS'),
-        'app_name' => env('APP_NAME'),
-        'sender_email' => env('MAIL_FROM_ADDRESS')
-    ];
-
-    try {
-        MailController::send_mail($email_data, 'emails.success');
-    } catch (\Exception $e) {
-        file_put_contents('check.txt', $e);
-    }
-
-    // Notify receiver
-    $email_data = [
-        'checkuser' => $sender->username,
-        'user1' => $receiver->username,
-        'amount' => $amount,
-        'email' => $receiver->email,
-        'username' => $receiver->username,
-        'coinName' => env('COIN_NAME'),
-        'title' => 'Transaction Notification',
-        'sender_mail' => env('MAIL_FROM_ADDRESS'),
-        'app_name' => env('APP_NAME'),
-        'sender_email' => env('MAIL_FROM_ADDRESS')
-    ];
-
-    try {
-        MailController::send_mail($email_data, 'emails.transnotif');
-    } catch (\Exception $e) {
-        file_put_contents('check.txt', $e);
-    }
-   
+}
+else{
     return response()->json([
-        'status' => 'success',
-       'transid' => $transid,
-        'message' => $amount . ' ' . env('COIN_NAME') . ' is on its way to ' . $receiver_username
-    ])->setStatusCode(200);
+        'status' => 403,
+        'message' => 'Invalid system request'
+    ])->setStatusCode(403);
+}
 }
 
 public function  AllPlans(Request $request){
