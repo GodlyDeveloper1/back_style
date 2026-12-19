@@ -1,70 +1,52 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# back_style: VTU and bill-payment backend
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel 10 API behind a Nigerian VTU (virtual top-up) platform. Users fund a wallet, then buy airtime and data, pay electricity bills and cable TV subscriptions; admins set the plans, prices, charges and which upstream provider handles each service. I built it in early 2025 (solo).
 
-## About Laravel
+## What it does
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Auth and accounts:** register, log in, forgot/reset password with OTP, user notifications.
+- **Wallet funding:** payment-gateway integrations (Paystack, Monnify, Payvessel), with deposits credited to the user's wallet and recorded as transactions.
+- **Purchases** (`app/Http/Controllers/Purchase/`):
+  - airtime and data (`PurchaseAirtime`, `PurchaseData`)
+  - electricity with meter verification (`PurchaseBill`, `MeterSend`)
+  - cable TV with smartcard verification (`PurchaseTV`, `VerifyTv`)
+- **Provider routing:** each service can go to a different upstream VTU API (e.g. SimServers, EasyAccess, MegaSubPlug, Ogdams SIM hosting). Admins switch providers and lock or unlock services without a deploy (`Apisending`, `Special`, `BossController`).
+- **Admin console API** (`BossController`, `AdminFunctionController`):
+  - create, edit and delete data, bill and cable plans with their own prices
+  - set bill charges
+  - store payment-gateway keys and the site URL
+  - view site-wide stats
+- **Crypto price lookups** via CoinGecko (`CoinController`).
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Stack
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| | |
+|---|---|
+| Framework | Laravel 10, PHP 8.1+ |
+| HTTP client | Guzzle |
+| Database | MySQL (query builder + Eloquent) |
+| Auth | per-user API key (`users.godly_key`), Sanctum installed |
 
-## Learning Laravel
+## Running locally
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+```bash
+git clone https://github.com/GodlyDeveloper1/back_style.git
+cd back_style
+composer install
+cp .env.example .env && php artisan key:generate
+# set DB_* and the gateway / provider keys in .env
+php artisan migrate
+php artisan serve
+```
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+The frontend (separate repo) calls the routes in `routes/api.php`.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 2000 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## What I'd change today
 
-## Laravel Sponsors
+This was an early production project, and I'd build parts of it differently now:
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
-
-### Premium Partners
-
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
-# zenepay-backend
-# zenepay-backend
-# back_style
-# back_style
+- **Authentication:** requests are authorised by a per-user key passed in the URL, plus an `Origin` allow-list. Both are easy to leak or spoof. I'd move every route behind `auth:sanctum` with bearer tokens and role policies, so admin endpoints are protected by middleware rather than by checks inside each controller.
+- **Route names:** several paths are long and deliberately obscure, which isn't real security. I'd use plain REST resources (`/plans/data`, `/purchases/airtime`) under authenticated groups.
+- **Money flows:** wallet debits and provider calls should be idempotent (a unique request reference per purchase), with balance updates done atomically, so a retried request or a slow provider callback can't double-charge or double-credit.
+- **Providers:** each upstream VTU API should be an adapter behind one interface, with timeouts, retries only for retryable errors, and a queue for slow calls.
+- **Tests:** add feature tests around purchase and refund paths.
